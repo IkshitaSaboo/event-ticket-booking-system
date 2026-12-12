@@ -9,6 +9,10 @@ from app.db.session import get_db
 from app.main import app
 from app import models as _models 
 
+from datetime import timedelta
+
+from app.core.security import create_access_token
+
 
 @pytest.fixture
 def client():
@@ -156,6 +160,73 @@ def test_login_rejects_unregistered_email(client):
             "email": "unknown@example.com",
             "password": "StrongPassword123!",
         },
+    )
+
+    assert response.status_code == 401
+
+def test_authenticated_user_can_access_profile(client):
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Test User",
+            "email": "profile@example.com",
+            "password": "StrongPassword123!",
+        },
+    )
+
+    login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "profile@example.com",
+            "password": "StrongPassword123!",
+        },
+    )
+
+    token = login.json()["access_token"]
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "profile@example.com"
+    assert response.json()["id"] == registration.json()["id"]
+
+
+def test_profile_rejects_missing_token(client):
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+
+
+def test_profile_rejects_invalid_token(client):
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer invalid.token.value"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_profile_rejects_expired_token(client):
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Test User",
+            "email": "expired@example.com",
+            "password": "StrongPassword123!",
+        },
+    )
+
+    token = create_access_token(
+        {"sub": registration.json()["id"]},
+        expires_delta=timedelta(seconds=-1),
+    )
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
     )
 
     assert response.status_code == 401
