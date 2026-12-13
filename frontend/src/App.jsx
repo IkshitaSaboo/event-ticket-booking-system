@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "./lib/api";
+import MyBookings from "./MyBookings";
 
 export default function App() {
   const [page, setPage] = useState("login");
@@ -13,6 +14,7 @@ export default function App() {
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState("");
 
+  const [activeView, setActiveView] = useState("events");
   const [searchTerm, setSearchTerm] = useState("");
   const [searching, setSearching] = useState(false);
   const [quantities, setQuantities] = useState({});
@@ -50,7 +52,9 @@ export default function App() {
 
       try {
         const data = await apiRequest("/api/events");
-        if (active) setEvents(Array.isArray(data) ? data : []);
+        if (active) {
+          setEvents(Array.isArray(data) ? data : []);
+        }
       } catch (err) {
         if (active) setEventsError(err.message);
       } finally {
@@ -66,7 +70,10 @@ export default function App() {
   }, [user]);
 
   function handleChange(event) {
-    setForm({ ...form, [event.target.name]: event.target.value });
+    setForm({
+      ...form,
+      [event.target.name]: event.target.value,
+    });
     setError("");
   }
 
@@ -88,7 +95,11 @@ export default function App() {
         });
 
         setSuccess("Account created successfully. Please log in.");
-        setForm({ name: "", email: form.email, password: "" });
+        setForm({
+          name: "",
+          email: form.email,
+          password: "",
+        });
         setPage("login");
       } else {
         const data = await apiRequest("/api/auth/login", {
@@ -111,13 +122,18 @@ export default function App() {
     }
   }
 
-  async function loadEvents() {
+  async function handleSearch(event) {
+    event.preventDefault();
+
     setLoadingEvents(true);
     setEventsError("");
+    setSearching(Boolean(searchTerm.trim()));
 
     try {
-      const endpoint = searching && searchTerm.trim()
-        ? `/api/events/search?${new URLSearchParams({ name: searchTerm.trim() })}`
+      const endpoint = searchTerm.trim()
+        ? `/api/events/search?${new URLSearchParams({
+            name: searchTerm.trim(),
+          })}`
         : "/api/events";
 
       const data = await apiRequest(endpoint);
@@ -128,29 +144,6 @@ export default function App() {
       setLoadingEvents(false);
     }
   }
-
-  async function handleSearch(event) {
-  event.preventDefault();
-
-  setLoadingEvents(true);
-  setEventsError("");
-  setSearching(Boolean(searchTerm.trim()));
-
-  try {
-    const endpoint = searchTerm.trim()
-      ? `/api/events/search?${new URLSearchParams({
-          name: searchTerm.trim(),
-        })}`
-      : "/api/events";
-
-    const data = await apiRequest(endpoint);
-    setEvents(Array.isArray(data) ? data : []);
-  } catch (err) {
-    setEventsError(err.message);
-  } finally {
-    setLoadingEvents(false);
-  }
-}
 
   async function clearSearch() {
     setSearchTerm("");
@@ -198,10 +191,12 @@ export default function App() {
 
       setBookingMessage("Booking confirmed!");
 
-      // Refresh the current event list after a successful booking.
-      const endpoint = searching && searchTerm.trim()
-        ? `/api/events/search?${new URLSearchParams({ name: searchTerm.trim() })}`
-        : "/api/events";
+      const endpoint =
+        searching && searchTerm.trim()
+          ? `/api/events/search?${new URLSearchParams({
+              name: searchTerm.trim(),
+            })}`
+          : "/api/events";
 
       const updatedEvents = await apiRequest(endpoint);
       setEvents(Array.isArray(updatedEvents) ? updatedEvents : []);
@@ -225,8 +220,13 @@ export default function App() {
     setSearching(false);
     setQuantities({});
     setBookingMessage("");
-    setForm({ name: "", email: "", password: "" });
+    setForm({
+      name: "",
+      email: "",
+      password: "",
+    });
     setPage("login");
+    setActiveView("events");
     setSuccess("");
     setError("");
     setEventsError("");
@@ -253,10 +253,33 @@ export default function App() {
         <header className="flex items-center justify-between border-b bg-white px-6 py-5">
           <h1 className="text-xl font-bold text-indigo-700">Eventora</h1>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setActiveView("events")}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                activeView === "events"
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Upcoming Events
+            </button>
+
+            <button
+              onClick={() => setActiveView("bookings")}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                activeView === "bookings"
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              My Bookings
+            </button>
+
             <span className="hidden text-sm text-slate-600 sm:inline">
               {user.name}
             </span>
+
             <button
               onClick={handleLogout}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100"
@@ -267,180 +290,216 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-6xl px-6 py-10">
-          <section className="rounded-2xl bg-indigo-700 px-8 py-10 text-white">
-            <p className="text-sm font-semibold uppercase tracking-wider text-indigo-200">
-              Discover. Book. Experience.
-            </p>
-            <h2 className="mt-3 text-3xl font-bold">
-              Hello, {user.name}!
-            </h2>
-            <p className="mt-3 text-indigo-100">
-              Discover upcoming events and find your next great experience.
-            </p>
-          </section>
-
-          <section className="mt-10">
-            <h2 className="text-2xl font-bold text-slate-900">
-              Upcoming Events
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Explore events and reserve your seats.
-            </p>
-
-            <form
-              onSubmit={handleSearch}
-              className="mt-6 flex flex-col gap-3 sm:flex-row"
-            >
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search by event name, venue, or category"
-                aria-label="Search events"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100"
-              />
-
-              <button
-                type="submit"
-                disabled={loadingEvents}
-                className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-              >
-                Search
-              </button>
-
-              {searching && (
-                <button
-                  type="button"
-                  onClick={clearSearch}
-                  className="rounded-lg border border-slate-300 px-5 py-3 font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Clear
-                </button>
-              )}
-            </form>
-
-            {bookingMessage && (
-              <p role="status" className="mt-4 text-sm font-medium text-indigo-700">
-                {bookingMessage}
-              </p>
-            )}
-
-            {loadingEvents && (
-              <p role="status" className="mt-8 text-slate-600">
-                Loading events...
-              </p>
-            )}
-
-            {eventsError && (
-              <div role="alert" className="mt-8 rounded-lg bg-red-50 p-4 text-red-700">
-                {eventsError}
-              </div>
-            )}
-
-            {!loadingEvents && !eventsError && events.length === 0 && (
-              <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <h3 className="text-lg font-semibold text-slate-800">
-                  {searching ? "No matching events" : "No upcoming events"}
-                </h3>
-                <p className="mt-2 text-sm text-slate-500">
-                  {searching
-                    ? "Try another search term."
-                    : "Please check back later for new events."}
+          {activeView === "bookings" ? (
+            <MyBookings />
+          ) : (
+            <>
+              <section className="rounded-2xl bg-indigo-700 px-8 py-10 text-white">
+                <p className="text-sm font-semibold uppercase tracking-wider text-indigo-200">
+                  Discover. Book. Experience.
                 </p>
-              </div>
-            )}
 
-            {!loadingEvents && !eventsError && events.length > 0 && (
-              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {events.map((event) => {
-                  const quantity = Number(quantities[event.id] ?? 1);
-                  const soldOut = event.available_seats <= 0;
-                  const eventStarted =
-                    new Date(event.event_datetime).getTime() <= Date.now();
+                <h2 className="mt-3 text-3xl font-bold">
+                  Hello, {user.name}!
+                </h2>
 
-                  const invalidQuantity =
-                    !Number.isInteger(quantity) ||
-                    quantity < 1 ||
-                    quantity > event.available_seats;
+                <p className="mt-3 text-indigo-100">
+                  Discover upcoming events and find your next great experience.
+                </p>
+              </section>
 
-                  return (
-                    <article
-                      key={event.id}
-                      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              <section className="mt-10">
+                <h2 className="text-2xl font-bold text-slate-900">
+                  Upcoming Events
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-600">
+                  Explore events and reserve your seats.
+                </p>
+
+                <form
+                  onSubmit={handleSearch}
+                  className="mt-6 flex flex-col gap-3 sm:flex-row"
+                >
+                  <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Search by event name, venue, or category"
+                    aria-label="Search events"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={loadingEvents}
+                    className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    Search
+                  </button>
+
+                  {searching && (
+                    <button
+                      type="button"
+                      onClick={clearSearch}
+                      className="rounded-lg border border-slate-300 px-5 py-3 font-medium text-slate-700 hover:bg-slate-100"
                     >
-                      <div className="bg-indigo-50 px-6 py-5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                          {event.category}
-                        </span>
-                        <h3 className="mt-2 text-xl font-bold text-slate-900">
-                          {event.name}
-                        </h3>
-                      </div>
+                      Clear
+                    </button>
+                  )}
+                </form>
 
-                      <div className="space-y-3 p-6 text-sm text-slate-600">
-                        <p>
-                          <span className="font-medium text-slate-800">Venue:</span>{" "}
-                          {event.venue}
-                        </p>
-                        <p>
-                          <span className="font-medium text-slate-800">Date:</span>{" "}
-                          {formatDate(event.event_datetime)}
-                        </p>
-                        <p>
-                          <span className="font-medium text-slate-800">Ticket price:</span>{" "}
-                          ₹{Number(event.ticket_price).toFixed(2)}
-                        </p>
-                        <p>
-                          <span className="font-medium text-slate-800">Available seats:</span>{" "}
-                          {event.available_seats}
-                        </p>
+                {bookingMessage && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm font-medium text-indigo-700"
+                  >
+                    {bookingMessage}
+                  </p>
+                )}
 
-                        <label
-                          htmlFor={`quantity-${event.id}`}
-                          className="block pt-2 font-medium text-slate-800"
+                {loadingEvents && (
+                  <p role="status" className="mt-8 text-slate-600">
+                    Loading events...
+                  </p>
+                )}
+
+                {eventsError && (
+                  <div
+                    role="alert"
+                    className="mt-8 rounded-lg bg-red-50 p-4 text-red-700"
+                  >
+                    {eventsError}
+                  </div>
+                )}
+
+                {!loadingEvents && !eventsError && events.length === 0 && (
+                  <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                    <h3 className="text-lg font-semibold text-slate-800">
+                      {searching ? "No matching events" : "No upcoming events"}
+                    </h3>
+
+                    <p className="mt-2 text-sm text-slate-500">
+                      {searching
+                        ? "Try another search term."
+                        : "Please check back later for new events."}
+                    </p>
+                  </div>
+                )}
+
+                {!loadingEvents && !eventsError && events.length > 0 && (
+                  <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {events.map((event) => {
+                      const quantity = Number(
+                        quantities[event.id] ?? 1
+                      );
+
+                      const soldOut = event.available_seats <= 0;
+
+                      const eventStarted =
+                        new Date(event.event_datetime).getTime() <=
+                        Date.now();
+
+                      const invalidQuantity =
+                        !Number.isInteger(quantity) ||
+                        quantity < 1 ||
+                        quantity > event.available_seats;
+
+                      return (
+                        <article
+                          key={event.id}
+                          className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
                         >
-                          Tickets for {event.name}
-                        </label>
+                          <div className="bg-indigo-50 px-6 py-5">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                              {event.category}
+                            </span>
 
-                        <input
-                          id={`quantity-${event.id}`}
-                          type="number"
-                          min="1"
-                          max={event.available_seats}
-                          value={quantities[event.id] ?? 1}
-                          disabled={soldOut || eventStarted}
-                          onChange={(e) =>
-                            updateQuantity(event.id, e.target.value)
-                          }
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-600"
-                        />
+                            <h3 className="mt-2 text-xl font-bold text-slate-900">
+                              {event.name}
+                            </h3>
+                          </div>
 
-                        <button
-                          type="button"
-                          disabled={
-                            soldOut ||
-                            eventStarted ||
-                            invalidQuantity ||
-                            bookingEvent === event.id
-                          }
-                          onClick={() => handleBooking(event)}
-                          className="mt-3 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {soldOut
-                            ? "Sold out"
-                            : eventStarted
-                              ? "Event started"
-                              : bookingEvent === event.id
-                                ? "Booking..."
-                                : "Book Tickets"}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                          <div className="space-y-3 p-6 text-sm text-slate-600">
+                            <p>
+                              <span className="font-medium text-slate-800">
+                                Venue:
+                              </span>{" "}
+                              {event.venue}
+                            </p>
+
+                            <p>
+                              <span className="font-medium text-slate-800">
+                                Date:
+                              </span>{" "}
+                              {formatDate(event.event_datetime)}
+                            </p>
+
+                            <p>
+                              <span className="font-medium text-slate-800">
+                                Ticket price:
+                              </span>{" "}
+                              ₹{Number(event.ticket_price).toFixed(2)}
+                            </p>
+
+                            <p>
+                              <span className="font-medium text-slate-800">
+                                Available seats:
+                              </span>{" "}
+                              {event.available_seats}
+                            </p>
+
+                            <label
+                              htmlFor={`quantity-${event.id}`}
+                              className="block pt-2 font-medium text-slate-800"
+                            >
+                              Tickets for {event.name}
+                            </label>
+
+                            <input
+                              id={`quantity-${event.id}`}
+                              type="number"
+                              min="1"
+                              max={event.available_seats}
+                              value={quantities[event.id] ?? 1}
+                              disabled={soldOut || eventStarted}
+                              onChange={(e) =>
+                                updateQuantity(
+                                  event.id,
+                                  e.target.value
+                                )
+                              }
+                              className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-600"
+                            />
+
+                            <button
+                              type="button"
+                              disabled={
+                                soldOut ||
+                                eventStarted ||
+                                invalidQuantity ||
+                                bookingEvent === event.id
+                              }
+                              onClick={() => handleBooking(event)}
+                              className="mt-3 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {soldOut
+                                ? "Sold out"
+                                : eventStarted
+                                  ? "Event started"
+                                  : bookingEvent === event.id
+                                    ? "Booking..."
+                                    : "Book Tickets"}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
         </main>
       </div>
     );
@@ -455,9 +514,11 @@ export default function App() {
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-200">
             Discover. Book. Experience.
           </p>
+
           <h2 className="mt-5 text-5xl font-bold leading-tight">
             Your next great experience starts here.
           </h2>
+
           <p className="mt-6 text-lg leading-8 text-indigo-100">
             Find exciting events, reserve your seats, and make every
             experience memorable.
@@ -478,11 +539,13 @@ export default function App() {
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600">
             Welcome to Eventora
           </p>
+
           <h2 className="mt-3 text-3xl font-bold text-slate-900">
             {page === "login"
               ? "Sign in to your account"
               : "Create your account"}
           </h2>
+
           <p className="mt-3 text-slate-600">
             {page === "login"
               ? "Enter your details to continue."
@@ -490,13 +553,19 @@ export default function App() {
           </p>
 
           {error && (
-            <div role="alert" className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <div
+              role="alert"
+              className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
               {error}
             </div>
           )}
 
           {success && (
-            <div role="status" className="mt-6 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+            <div
+              role="status"
+              className="mt-6 rounded-lg bg-green-50 p-3 text-sm text-green-700"
+            >
               {success}
             </div>
           )}
@@ -504,9 +573,13 @@ export default function App() {
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             {page === "register" && (
               <div>
-                <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-700">
+                <label
+                  htmlFor="name"
+                  className="mb-2 block text-sm font-medium text-slate-700"
+                >
                   Full name
                 </label>
+
                 <input
                   id="name"
                   name="name"
@@ -522,9 +595,13 @@ export default function App() {
             )}
 
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
                 Email address
               </label>
+
               <input
                 id="email"
                 name="email"
@@ -539,14 +616,22 @@ export default function App() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
                 Password
               </label>
+
               <input
                 id="password"
                 name="password"
                 type="password"
-                autoComplete={page === "login" ? "current-password" : "new-password"}
+                autoComplete={
+                  page === "login"
+                    ? "current-password"
+                    : "new-password"
+                }
                 required
                 minLength={8}
                 value={form.password}
@@ -573,6 +658,7 @@ export default function App() {
             {page === "login"
               ? "Don't have an account?"
               : "Already have an account?"}{" "}
+
             <button
               type="button"
               onClick={() => {
