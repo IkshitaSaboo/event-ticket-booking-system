@@ -27,6 +27,47 @@ describe("Admin Event Management", () => {
     apiRequest.mockResolvedValue(mockEvents);
   });
 
+  it("edits an existing event", async () => {
+  const user = userEvent.setup();
+
+  apiRequest
+    .mockResolvedValueOnce(mockEvents)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce([
+      {
+        ...mockEvents[0],
+        name: "Updated Music Festival",
+      },
+    ]);
+
+  render(<AdminEvents />);
+
+  await screen.findByText("Music Festival");
+
+  await user.click(
+    screen.getByRole("button", { name: /edit/i })
+  );
+
+  const nameInput = screen.getByLabelText(/^event name/i);
+
+  await user.clear(nameInput);
+  await user.type(nameInput, "Updated Music Festival");
+
+  await user.click(
+    screen.getByRole("button", { name: /save event/i })
+  );
+
+  await waitFor(() => {
+    expect(apiRequest).toHaveBeenCalledWith(
+      "/api/events/event-1",
+      expect.objectContaining({
+        method: "PUT",
+        body: expect.stringContaining("Updated Music Festival"),
+      })
+    );
+  });
+});
+
   it("loads and displays events", async () => {
     render(<AdminEvents />);
 

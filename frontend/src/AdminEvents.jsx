@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "./lib/api";
 
+const emptyForm = {
+  event_code: "",
+  name: "",
+  venue: "",
+  category: "",
+  event_datetime: "",
+  ticket_price: "",
+  available_seats: "",
+};
+
 export default function AdminEvents() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingEventId, setEditingEventId] = useState(null);
   const [additionalSeats, setAdditionalSeats] = useState({});
-  const [form, setForm] = useState({
-    event_code: "",
-    name: "",
-    venue: "",
-    category: "",
-    event_datetime: "",
-    ticket_price: "",
-    available_seats: "",
-  });
+  const [form, setForm] = useState(emptyForm);
 
   async function loadEvents() {
     setLoading(true);
@@ -38,41 +41,63 @@ export default function AdminEvents() {
 
   function handleChange(event) {
     const { name, value } = event.target;
+
     setForm((previous) => ({
       ...previous,
       [name]: value,
     }));
   }
 
-  async function handleCreateEvent(event) {
+  function resetForm() {
+    setForm(emptyForm);
+    setEditingEventId(null);
+    setShowForm(false);
+  }
+
+  function handleEdit(event) {
+    setForm({
+      event_code: event.event_code,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      event_datetime: event.event_datetime.slice(0, 16),
+      ticket_price: String(event.ticket_price),
+      available_seats: String(event.available_seats),
+    });
+
+    setEditingEventId(event.id);
+    setShowForm(true);
+    setError("");
+  }
+
+  async function handleSaveEvent(event) {
     event.preventDefault();
     setSaving(true);
     setError("");
 
+    const payload = {
+      ...form,
+      ticket_price: Number(form.ticket_price),
+      available_seats: Number(form.available_seats),
+    };
+
     try {
-      await apiRequest("/api/events", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          ticket_price: Number(form.ticket_price),
-          available_seats: Number(form.available_seats),
-        }),
-      });
+      if (editingEventId) {
+        await apiRequest(`/api/events/${editingEventId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiRequest("/api/events", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
 
-      setForm({
-        event_code: "",
-        name: "",
-        venue: "",
-        category: "",
-        event_datetime: "",
-        ticket_price: "",
-        available_seats: "",
-      });
-
-      setShowForm(false);
+      resetForm();
       await loadEvents();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to save event");
     } finally {
       setSaving(false);
     }
@@ -133,7 +158,10 @@ export default function AdminEvents() {
 
         <button
           type="button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}
           className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
         >
           Create Event
@@ -148,7 +176,7 @@ export default function AdminEvents() {
 
       {showForm && (
         <form
-          onSubmit={handleCreateEvent}
+          onSubmit={handleSaveEvent}
           className="mb-8 grid gap-4 rounded-xl border border-slate-200 bg-white p-6 sm:grid-cols-2"
         >
           <div>
@@ -261,12 +289,12 @@ export default function AdminEvents() {
               disabled={saving}
               className="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save Event"}
+              {saving ? "Saving..." :  "Save Event"}
             </button>
 
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={resetForm}
               className="rounded-lg border border-slate-300 px-5 py-2"
             >
               Cancel
@@ -295,9 +323,7 @@ export default function AdminEvents() {
                 <h3 className="mt-1 text-xl font-bold text-slate-900">
                   {event.name}
                 </h3>
-                <p className="mt-2 text-sm text-slate-600">
-                  {event.venue}
-                </p>
+                <p className="mt-2 text-sm text-slate-600">{event.venue}</p>
                 <p className="mt-1 text-sm text-slate-600">
                   Event code: {event.event_code}
                 </p>
@@ -307,6 +333,24 @@ export default function AdminEvents() {
                 <p className="mt-1 text-sm text-slate-600">
                   Ticket price: ₹{Number(event.ticket_price).toFixed(2)}
                 </p>
+              </div>
+
+              <div className="mb-3 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleEdit(event)}
+                  className="rounded-lg border border-indigo-300 px-4 py-2 font-medium text-indigo-600 hover:bg-indigo-50"
+                >
+                  Edit
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDelete(event.id)}
+                  className="rounded-lg border border-red-300 px-4 py-2 font-medium text-red-600 hover:bg-red-50"
+                >
+                  Delete
+                </button>
               </div>
 
               <div className="flex flex-wrap gap-3">
@@ -331,14 +375,6 @@ export default function AdminEvents() {
                   className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700"
                 >
                   Add Seats
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDelete(event.id)}
-                  className="rounded-lg border border-red-300 px-4 py-2 font-medium text-red-600 hover:bg-red-50"
-                >
-                  Delete
                 </button>
               </div>
             </article>

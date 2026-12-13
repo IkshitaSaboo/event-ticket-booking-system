@@ -18,6 +18,7 @@ class UserResponse(BaseModel):
     id: UUID
     name: str
     email: EmailStr
+    role: str
 
     model_config = ConfigDict(from_attributes=True)
 
