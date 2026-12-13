@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "./lib/api";
 import MyBookings from "./MyBookings";
+import AdminEvents from "./AdminEvents";
 
 export default function App() {
   const [page, setPage] = useState("login");
@@ -52,6 +53,7 @@ export default function App() {
 
       try {
         const data = await apiRequest("/api/events");
+
         if (active) {
           setEvents(Array.isArray(data) ? data : []);
         }
@@ -113,6 +115,7 @@ export default function App() {
         localStorage.setItem("access_token", data.access_token);
         const currentUser = await apiRequest("/api/auth/me");
         setUser(currentUser);
+        setActiveView("events");
       }
     } catch (err) {
       localStorage.removeItem("access_token");
@@ -250,10 +253,10 @@ export default function App() {
   if (user) {
     return (
       <div className="min-h-screen bg-slate-50">
-        <header className="flex items-center justify-between border-b bg-white px-6 py-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-6 py-5">
           <h1 className="text-xl font-bold text-indigo-700">Eventora</h1>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setActiveView("events")}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${
@@ -276,6 +279,19 @@ export default function App() {
               My Bookings
             </button>
 
+            {user.role === "admin" && (
+              <button
+                onClick={() => setActiveView("admin")}
+                className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                  activeView === "admin"
+                    ? "bg-indigo-100 text-indigo-700"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                Admin
+              </button>
+            )}
+
             <span className="hidden text-sm text-slate-600 sm:inline">
               {user.name}
             </span>
@@ -292,6 +308,8 @@ export default function App() {
         <main className="mx-auto max-w-6xl px-6 py-10">
           {activeView === "bookings" ? (
             <MyBookings />
+          ) : activeView === "admin" && user.role === "admin" ? (
+            <AdminEvents />
           ) : (
             <>
               <section className="rounded-2xl bg-indigo-700 px-8 py-10 text-white">
@@ -464,10 +482,7 @@ export default function App() {
                               value={quantities[event.id] ?? 1}
                               disabled={soldOut || eventStarted}
                               onChange={(e) =>
-                                updateQuantity(
-                                  event.id,
-                                  e.target.value
-                                )
+                                updateQuantity(event.id, e.target.value)
                               }
                               className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-600"
                             />
@@ -623,14 +638,13 @@ export default function App() {
                 Password
               </label>
 
+
               <input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete={
-                  page === "login"
-                    ? "current-password"
-                    : "new-password"
+                  page === "login" ? "current-password" : "new-password"
                 }
                 required
                 minLength={8}
@@ -658,7 +672,6 @@ export default function App() {
             {page === "login"
               ? "Don't have an account?"
               : "Already have an account?"}{" "}
-
             <button
               type="button"
               onClick={() => {
@@ -676,3 +689,5 @@ export default function App() {
     </main>
   );
 }
+
+
