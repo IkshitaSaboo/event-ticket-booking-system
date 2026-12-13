@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.db.session import configure_database
 from app.api.routes.events import router as events_router
+from app.api.routes.booking import router as bookings_router
+
 
 app = FastAPI(
     title="Event Ticket Booking System",
@@ -26,6 +28,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(events_router)
+app.include_router(bookings_router)
+
 
 
 @app.get("/health")
