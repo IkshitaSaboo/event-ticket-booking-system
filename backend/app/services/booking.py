@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.booking import Booking
 from app.models.event import Event
+from sqlalchemy.orm import Session, selectinload
 
 
 def book_tickets(
@@ -71,6 +72,7 @@ def get_user_bookings(
     return list(
         db.scalars(
             select(Booking)
+            .options(selectinload(Booking.event))
             .where(Booking.user_id == user_id)
             .order_by(Booking.booked_at.desc())
         ).all()

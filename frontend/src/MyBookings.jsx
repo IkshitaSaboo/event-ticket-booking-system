@@ -102,17 +102,32 @@ export default function MyBookings() {
               </div>
 
               <div className="mt-4 space-y-2 text-gray-600">
-                <p>Event ID: {booking.event_id}</p>
-                <p>Tickets: {booking.tickets}</p>
-                <p>
-                  Price per ticket: ₹{booking.unit_price_at_booking}
-                </p>
-                <p>Total price: ₹{booking.total_price}</p>
-                <p>
-                  Booked on:{" "}
-                  {new Date(booking.booked_at).toLocaleString()}
-                </p>
-              </div>
+  <p className="text-lg font-semibold text-gray-900">
+    Event: {booking.event?.name || "Event details unavailable"}
+  </p>
+
+  <p>Venue: {booking.event?.venue || "N/A"}</p>
+
+  <p>
+    Event date:{" "}
+    {booking.event?.event_datetime
+      ? new Date(booking.event.event_datetime).toLocaleString()
+      : "N/A"}
+  </p>
+
+  <p>Tickets: {booking.tickets}</p>
+
+  <p>
+    Price per ticket: ₹{booking.unit_price_at_booking}
+  </p>
+
+  <p>Total price: ₹{booking.total_price}</p>
+
+  <p>
+    Booked on:{" "}
+    {new Date(booking.booked_at).toLocaleString()}
+  </p>
+</div>
 
               {booking.status === "confirmed" && (
                 <button

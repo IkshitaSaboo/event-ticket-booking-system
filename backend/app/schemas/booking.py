@@ -13,12 +13,21 @@ class AddSeatsRequest(BaseModel):
     seats: int = Field(ge=1)
 
 
+class BookingEventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    venue: str
+    event_datetime: datetime
+
+
 class BookingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     user_id: UUID
     event_id: UUID
+    event: BookingEventResponse
     tickets: int
     unit_price_at_booking: Decimal
     total_price: Decimal
