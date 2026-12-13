@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { apiRequest } from "./lib/api";
@@ -41,7 +41,7 @@ const mockEvents = [
 async function loginAndLoadEvents(events = mockEvents) {
   const user = userEvent.setup();
 
-  apiRequest.mockImplementation((endpoint) => {
+  apiRequest.mockImplementation((endpoint, options = {}) => {
     if (endpoint === "/api/auth/login") {
       return Promise.resolve({ access_token: "test-token" });
     }
@@ -50,25 +50,40 @@ async function loginAndLoadEvents(events = mockEvents) {
       return Promise.resolve(mockUser);
     }
 
-    if (endpoint === "/api/events") {
-      return Promise.resolve(events);
-    }
-
     if (endpoint.startsWith("/api/events/search")) {
-      const params = new URLSearchParams(endpoint.split("?")[1]);
+      const queryString = endpoint.split("?")[1] || "";
+      const params = new URLSearchParams(queryString);
       const term = (params.get("name") || "").toLowerCase();
 
       return Promise.resolve(
-        events.filter(
-          (event) =>
-            event.name.toLowerCase().includes(term) ||
-            event.venue.toLowerCase().includes(term) ||
-            event.category.toLowerCase().includes(term)
+        events.filter((event) =>
+          [event.name, event.venue, event.category].some((value) =>
+            value.toLowerCase().includes(term)
+          )
         )
       );
     }
 
-    return Promise.reject(new Error("Unexpected API endpoint"));
+    if (endpoint === "/api/events") {
+      return Promise.resolve(events);
+    }
+
+    if (
+      endpoint === "/api/events/event-1/book" &&
+      options.method === "POST"
+    ) {
+      return Promise.resolve({
+        id: "booking-1",
+        event_id: "event-1",
+        tickets: 2,
+        total_price: "1000.00",
+        status: "confirmed",
+      });
+    }
+
+    return Promise.reject(
+      new Error(`Unexpected API endpoint: ${endpoint}`)
+    );
   });
 
   render(<App />);
@@ -169,4 +184,78 @@ describe("Upcoming Events Dashboard", () => {
       screen.queryByRole("heading", { name: "Tech Conference" })
     ).not.toBeInTheDocument();
   });
-});
+
+  it("allows a user to book tickets for an available event", async () => {
+    const user = await loginAndLoadEvents();
+
+    const musicFestivalHeading = screen.getByRole("heading", {
+      name: "Music Festival",
+    });
+
+    const musicFestivalCard = musicFestivalHeading.closest("article");
+    const event = within(musicFestivalCard);
+
+    const quantityInput = event.getByLabelText(
+      /tickets for music festival/i
+    );
+
+    await user.clear(quantityInput);
+    await user.type(quantityInput, "2");
+
+    const bookButton = event.getByRole("button", {
+      name: /book tickets/i,
+    });
+
+    expect(bookButton).toBeEnabled();
+
+    await user.click(bookButton);
+
+    await waitFor(() => {
+      expect(apiRequest).toHaveBeenCalledWith(
+        "/api/events/event-1/book",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ tickets: 2 }),
+        })
+      );
+    });
+
+    expect(
+      await screen.findByText(/booking confirmed/i)
+    ).toBeInTheDocument();
+  });
+
+  it("disables booking when an event is sold out", async () => {
+    const soldOutEvents = [
+      { ...mockEvents[0], available_seats: 0 },
+    ];
+
+    await loginAndLoadEvents(soldOutEvents);
+
+    expect(
+      screen.getByRole("button", { name: /sold out/i })
+    ).toBeDisabled();
+  });
+
+  it("does not allow booking more tickets than available seats", async () => {
+    const limitedEvents = [
+      { ...mockEvents[0], available_seats: 1 },
+    ];
+
+    const user = await loginAndLoadEvents(limitedEvents);
+
+    const quantityInput = screen.getByLabelText(
+      /tickets for music festival/i
+    );
+
+    await user.clear(quantityInput);
+    await user.type(quantityInput, "2");
+
+    const musicFestivalCard = quantityInput.closest("article");
+    const event = within(musicFestivalCard);
+
+    expect(
+      event.getByRole("button", { name: /book tickets/i })
+    ).toBeDisabled();
+  });
+}); 
