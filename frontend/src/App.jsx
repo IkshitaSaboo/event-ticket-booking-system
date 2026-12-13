@@ -9,6 +9,10 @@ export default function App() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [events, setEvents] = useState([]);
+  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [eventsError, setEventsError] = useState("");
+
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -30,6 +34,39 @@ export default function App() {
       })
       .finally(() => setCheckingAuth(false));
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let active = true;
+
+    async function loadEvents() {
+      setLoadingEvents(true);
+      setEventsError("");
+
+      try {
+        const data = await apiRequest("/api/events");
+
+        if (active) {
+          setEvents(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        if (active) {
+          setEventsError(err.message);
+        }
+      } finally {
+        if (active) {
+          setLoadingEvents(false);
+        }
+      }
+    }
+
+    loadEvents();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   function handleChange(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -81,10 +118,18 @@ export default function App() {
   function handleLogout() {
     localStorage.removeItem("access_token");
     setUser(null);
+    setEvents([]);
     setForm({ name: "", email: "", password: "" });
     setPage("login");
     setSuccess("");
     setError("");
+  }
+
+  function formatDate(dateString) {
+    return new Date(dateString).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   }
 
   if (checkingAuth) {
@@ -99,32 +144,117 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50">
         <header className="flex items-center justify-between border-b bg-white px-6 py-5">
-          <h1 className="text-xl font-bold text-indigo-700">
-            Eventora
-          </h1>
-          <button
-            onClick={handleLogout}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100"
-          >
-            Log out
-          </button>
+          <h1 className="text-xl font-bold text-indigo-700">Eventora</h1>
+
+          <div className="flex items-center gap-4">
+            <span className="hidden text-sm text-slate-600 sm:inline">
+              {user.name}
+            </span>
+            <button
+              onClick={handleLogout}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100"
+            >
+              Log out
+            </button>
+          </div>
         </header>
 
-        <main className="mx-auto max-w-5xl px-6 py-16">
-          <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">
-            Welcome back
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-slate-900">
-            Hello, {user.name}!
-          </h2>
-          <p className="mt-2 text-slate-600">
-            You are successfully logged in.
-          </p>
+        <main className="mx-auto max-w-6xl px-6 py-10">
+          <section className="rounded-2xl bg-indigo-700 px-8 py-10 text-white">
+            <p className="text-sm font-semibold uppercase tracking-wider text-indigo-200">
+              Discover. Book. Experience.
+            </p>
+            <h2 className="mt-3 text-3xl font-bold">
+              Hello, {user.name}!
+            </h2>
+            <p className="mt-3 text-indigo-100">
+              Discover upcoming events and find your next great experience.
+            </p>
+          </section>
 
-          <div className="mt-8 rounded-2xl border bg-white p-6 shadow-sm">
-            <p className="text-sm text-slate-500">Your account</p>
-            <p className="mt-2 font-medium text-slate-900">{user.email}</p>
-          </div>
+          <section className="mt-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">
+                  Upcoming Events
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Explore events and reserve your seats.
+                </p>
+              </div>
+            </div>
+
+            {loadingEvents && (
+              <p className="mt-8 text-slate-600" role="status">
+                Loading upcoming events...
+              </p>
+            )}
+
+            {eventsError && (
+              <div role="alert" className="mt-8 rounded-lg bg-red-50 p-4 text-red-700">
+                {eventsError}
+              </div>
+            )}
+
+            {!loadingEvents && !eventsError && events.length === 0 && (
+              <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                <h3 className="text-lg font-semibold text-slate-800">
+                  No upcoming events
+                </h3>
+                <p className="mt-2 text-sm text-slate-500">
+                  Please check back later for new events.
+                </p>
+              </div>
+            )}
+
+            {!loadingEvents && !eventsError && events.length > 0 && (
+              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {events.map((event) => (
+                  <article
+                    key={event.id}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                  >
+                    <div className="bg-indigo-50 px-6 py-5">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                        {event.category}
+                      </span>
+                      <h3 className="mt-2 text-xl font-bold text-slate-900">
+                        {event.name}
+                      </h3>
+                    </div>
+
+                    <div className="space-y-3 p-6 text-sm text-slate-600">
+                      <p>
+                        <span className="font-medium text-slate-800">Venue:</span>{" "}
+                        {event.venue}
+                      </p>
+                      <p>
+                        <span className="font-medium text-slate-800">Date:</span>{" "}
+                        {formatDate(event.event_datetime)}
+                      </p>
+                      <p>
+                        <span className="font-medium text-slate-800">Ticket price:</span>{" "}
+                        ₹{Number(event.ticket_price).toFixed(2)}
+                      </p>
+                      <p>
+                        <span className="font-medium text-slate-800">Available seats:</span>{" "}
+                        {event.available_seats}
+                      </p>
+
+                      <button
+                        type="button"
+                        disabled
+                        title="Ticket booking will be enabled in the next frontend step."
+                        className="mt-3 w-full cursor-not-allowed rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white opacity-60"
+                      >
+                        Booking coming next
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </main>
       </div>
     );
